@@ -4,42 +4,47 @@ import std;
 import dssg.md;
 import dssg.tmpl;
 
-struct Context {
-  string src, dest, work;
-}
+void processRoot(string src, string dest) {
+  auto mds = appender!(string[]);
+  auto htmls = appender!(string[]);
+  auto assets = appender!(string[]);
 
-void processFile(ref Context ctx, string path) {
-  static bool[string] store;
+  if (!dest.exists) dest.mkdir;
 
-  if (path in store)
-    return;
+  foreach (dirEntry; src.dirEntries(SpanMode.breadth)) {
+    auto srcPath = dirEntry.name;
+    auto relPath = srcPath[src.length+1..$];
+    auto destPath = dest.buildPath(relPath);
 
-  auto dest = ctx.destPath(path);
-  switch (path.extension) {
-    case ".md":
-      std.file.write(dest.withExtension(".html"), path.processTemplate.processMarkdown);
-      break;
-    case ".html":
-      std.file.write(dest, path.processTemplate);
-      break;
-    default:
-      std.file.copy(path, dest);
-  }
-}
-
-void processCtx(ref Context ctx) {
-  foreach (dirEntry; ctx.src.dirEntries(SpanMode.breadth)) {
     if (dirEntry.isDir) {
-      auto dest = ctx.destPath(dirEntry.name);
-      if (!dest.exists) dest.mkdir;
-    } else if (dirEntry.isFile) {
-      ctx.processFile(dirEntry.name);
+      if (!destPath.exists) destPath.mkdir;
+      continue;
+    }
+
+    switch (srcPath.extension) {
+      case ".md":   mds ~= relPath;     break;
+      case ".html": htmls ~= relPath;   break;
+      default:      assets ~= relPath;  break;
     }
   }
-}
 
-string destPath(ref Context ctx, string srcPath) {
-  return ctx.dest.buildPath(srcPath[ctx.src.length+1..$]);
+  auto env = buildTemplateEnv([
+    "mds": mds[],
+    "htmls": htmls[],
+    "assets": assets[],
+  ]);
+
+  foreach (md; mds)
+    std.file.write(dest.buildPath(md).withExtension(".html"),
+                   src.buildPath(md).processTemplate(env).processMarkdown);
+
+  foreach (html; htmls)
+    std.file.write(dest.buildPath(html),
+                   src.buildPath(html).processTemplate(env));
+
+  foreach (asset; assets)
+    std.file.copy(src.buildPath(asset),
+                  dest.buildPath(asset));
 }
 
 int main(string[] args) {
@@ -58,22 +63,10 @@ int main(string[] args) {
   //   return 1;
   // }
 
-  auto src = args[1];
+  auto src = args[1].buildNormalizedPath;
+  auto dest = args[2].buildNormalizedPath;
 
-  auto dest = args[2];
-  if (!dest.exists) dest.mkdir;
-
-  auto work = tempDir.buildPath("dssg_" ~ thisProcessID.to!string);
-  work.mkdir;
-  scope (exit) if (work.exists) work.rmdirRecurse;
-
-  Context ctx = {
-    src: src,
-    dest: dest,
-    work: work,
-  };
-
-  ctx.processCtx;
+  processRoot(src, dest);
 
   return 0;
 }
