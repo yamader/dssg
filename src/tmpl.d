@@ -19,10 +19,10 @@ auto pop(T)(T s) {
 
 class Directive {
   enum Type {
-    Expr, // obj
-    For, // obj, args[0], slot
-    Embed, // obj, args, layout
-    Wrap, // obj, args, slot, layout
+    Expr,   // args[0]
+    For,    // obj, args[0], slot
+    Embed,  // obj, args, layout
+    Wrap,   // obj, args, slot, layout
     Slot,
     End,
     Comment,
@@ -185,7 +185,7 @@ Template loadTemplate(string path) {
         auto slot = new Template;
         slot.fragments = fragsStack.pop[];
         slot.directives = drcsStack.pop[];
-        drcsStack.front.back.slot = slot; // data??
+        drcsStack.front.back.slot = slot;
       }
     }
   }

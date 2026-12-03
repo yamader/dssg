@@ -58,6 +58,10 @@ string[] tokenize(string s) {
       continue;
     }
 
+    if (s.front == '"') {
+       
+    }
+
     if (auto num = s.matchFirst(ctRegex!`^-?\d+`)) {
       res ~= num;
       s = s.drop(num.length);
